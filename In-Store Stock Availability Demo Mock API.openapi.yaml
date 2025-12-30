@@ -1,0 +1,465 @@
+openapi: 3.0.1
+info:
+  title: In-Store Stock Availability Demo Mock API
+  description: "Simple fake retail operations API for AI agent demos (store inventory, stockout alerts, reservations).\nDesigned to be fully mocked in Azure API Management (no real backend).\n"
+  version: '1.0'
+servers:
+  - url: http://apim-vaalt-aiagents.azure-api.net/instore
+  - url: https://apim-vaalt-aiagents.azure-api.net/instore
+paths:
+  /stores:
+    get:
+      tags:
+        - Stores
+      summary: List stores
+      description: Returns a list of stores (demo data).
+      operationId: get-stores
+      parameters:
+        - name: region
+          in: query
+          description: Optional region filter.
+          schema:
+            type: string
+            example: Dubai
+        - name: storeFormat
+          in: query
+          description: 'Optional store format filter (e.g., Mall, CityCentre).'
+          schema:
+            type: string
+            example: Mall
+      responses:
+        '200':
+          description: List of stores
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Store'
+              example:
+                - storeId: 201
+                  storeName: Mall of the Emirates
+                  region: Dubai
+                  storeFormat: Mall
+                  timezone: Asia/Dubai
+  '/stores/{storeId}':
+    get:
+      tags:
+        - Stores
+      summary: Get store details
+      description: Get store details
+      operationId: get-stores-storeid
+      parameters:
+        - name: storeId
+          in: path
+          required: true
+          schema:
+            type: integer
+            example: 201
+      responses:
+        '200':
+          description: Store details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Store'
+              example:
+                storeId: 201
+                storeName: Mall of the Emirates
+                region: Dubai
+                storeFormat: Mall
+                timezone: Asia/Dubai
+        '404':
+          description: Store not found
+  '/stores/{storeId}/inventory':
+    get:
+      tags:
+        - Inventory
+      summary: List inventory for a store
+      description: Returns store inventory with shelf/backroom quantities and status.
+      operationId: get-stores-storeid-inventory
+      parameters:
+        - name: storeId
+          in: path
+          required: true
+          schema:
+            type: integer
+            example: 201
+        - name: category
+          in: query
+          description: Optional category filter.
+          schema:
+            type: string
+            example: Footwear
+        - name: status
+          in: query
+          description: Optional status filter.
+          schema:
+            enum:
+              - IN_STOCK
+              - LOW_STOCK
+              - STOCKOUT
+            type: string
+        - name: sku
+          in: query
+          description: Optional SKU filter.
+          schema:
+            type: string
+            example: SKU-10045
+        - name: limit
+          in: query
+          schema:
+            maximum: 200.0
+            minimum: 1.0
+            type: integer
+            default: 50
+      responses:
+        '200':
+          description: Inventory items
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/InventoryItem'
+              example:
+                - storeId: 201
+                  sku: SKU-10045
+                  itemName: Running Shoes – Men
+                  category: Footwear
+                  onShelfQty: 2
+                  backroomQty: 15
+                  minThreshold: 5
+                  status: LOW_STOCK
+                  replenishmentETA: '2025-03-06'
+                  lastUpdated: '2025-12-15T08:30:00.0000000+00:00'
+        '404':
+          description: Store not found
+  '/stores/{storeId}/inventory/{sku}':
+    get:
+      tags:
+        - Inventory
+      summary: Get inventory for a specific SKU in a store
+      description: Get inventory for a specific SKU in a store
+      operationId: get-stores-storeid-inventory-sku
+      parameters:
+        - name: storeId
+          in: path
+          required: true
+          schema:
+            type: integer
+            example: 201
+        - name: sku
+          in: path
+          required: true
+          schema:
+            type: string
+            example: SKU-10045
+      responses:
+        '200':
+          description: Inventory item details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InventoryItem'
+              example:
+                storeId: 201
+                sku: SKU-10045
+                itemName: Running Shoes – Men
+                category: Footwear
+                onShelfQty: 2
+                backroomQty: 15
+                minThreshold: 5
+                status: LOW_STOCK
+                replenishmentETA: '2025-03-06'
+                lastUpdated: '2025-12-15T08:30:00.0000000+00:00'
+        '404':
+          description: Not found (store or SKU)
+  /alerts/stockouts:
+    get:
+      tags:
+        - Alerts
+      summary: List stockout and low-stock alerts
+      description: Returns aggregated alerts suitable for ops teams.
+      operationId: get-alerts-stockouts
+      parameters:
+        - name: storeId
+          in: query
+          schema:
+            type: integer
+            example: 201
+        - name: severity
+          in: query
+          schema:
+            enum:
+              - LOW
+              - MEDIUM
+              - HIGH
+            type: string
+        - name: status
+          in: query
+          schema:
+            enum:
+              - LOW_STOCK
+              - STOCKOUT
+            type: string
+      responses:
+        '200':
+          description: Alerts list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/StockAlert'
+              example:
+                - storeId: 201
+                  storeName: Mall of the Emirates
+                  sku: SKU-10089
+                  itemName: Sports Jacket – Women
+                  status: STOCKOUT
+                  severity: HIGH
+                  daysOutOfStock: 3
+                  estimatedLostRevenue: 42000
+  /inventory/reservations:
+    post:
+      tags:
+        - Reservations
+      summary: Create a reservation for an item (demo)
+      description: "Simulates reserving an item for pickup or to prevent overselling.\nFor demos, this is a mock write operation.\n"
+      operationId: post-inventory-reservations
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReservationCreateRequest'
+            example:
+              storeId: 201
+              sku: SKU-10045
+              quantity: 1
+              channel: PICKUP
+              customerRef: CUST-77419
+      responses:
+        '201':
+          description: Reservation created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Reservation'
+              example:
+                reservationId: RSV-9F3A12
+                storeId: 201
+                sku: SKU-10045
+                quantity: 1
+                channel: PICKUP
+                status: CREATED
+                createdAt: '2025-12-15T09:00:00.0000000+00:00'
+        '400':
+          description: Bad request
+components:
+  schemas:
+    Store:
+      required:
+        - storeId
+        - storeName
+        - region
+        - storeFormat
+        - timezone
+      type: object
+      properties:
+        storeId:
+          type: integer
+          example: 201
+        storeName:
+          type: string
+          example: Mall of the Emirates
+        region:
+          type: string
+          example: Dubai
+        storeFormat:
+          type: string
+          example: Mall
+        timezone:
+          type: string
+          example: Asia/Dubai
+    InventoryItem:
+      required:
+        - storeId
+        - sku
+        - itemName
+        - category
+        - onShelfQty
+        - backroomQty
+        - minThreshold
+        - status
+      type: object
+      properties:
+        storeId:
+          type: integer
+          example: 201
+        sku:
+          type: string
+          example: SKU-10045
+        itemName:
+          type: string
+          example: Running Shoes – Men
+        category:
+          type: string
+          example: Footwear
+        onShelfQty:
+          type: integer
+          example: 2
+        backroomQty:
+          type: integer
+          example: 15
+        minThreshold:
+          type: integer
+          example: 5
+        status:
+          enum:
+            - IN_STOCK
+            - LOW_STOCK
+            - STOCKOUT
+          type: string
+          example: LOW_STOCK
+        replenishmentETA:
+          type: string
+          format: date
+          nullable: true
+          example: '2025-03-06'
+        lastUpdated:
+          type: string
+          format: date-time
+          example: '2025-12-15T08:30:00.0000000+00:00'
+    StockAlert:
+      required:
+        - storeId
+        - storeName
+        - sku
+        - itemName
+        - status
+        - severity
+        - daysOutOfStock
+      type: object
+      properties:
+        storeId:
+          type: integer
+          example: 201
+        storeName:
+          type: string
+          example: Mall of the Emirates
+        sku:
+          type: string
+          example: SKU-10089
+        itemName:
+          type: string
+          example: Sports Jacket – Women
+        status:
+          enum:
+            - LOW_STOCK
+            - STOCKOUT
+          type: string
+          example: STOCKOUT
+        severity:
+          enum:
+            - LOW
+            - MEDIUM
+            - HIGH
+          type: string
+          example: HIGH
+        daysOutOfStock:
+          type: integer
+          example: 3
+        estimatedLostRevenue:
+          type: number
+          format: float
+          nullable: true
+          example: 42000
+    ReservationCreateRequest:
+      required:
+        - storeId
+        - sku
+        - quantity
+        - channel
+      type: object
+      properties:
+        storeId:
+          type: integer
+          example: 201
+        sku:
+          type: string
+          example: SKU-10045
+        quantity:
+          minimum: 1.0
+          type: integer
+          example: 1
+        channel:
+          enum:
+            - PICKUP
+            - ONLINE_ORDER
+            - CUSTOMER_SERVICE
+          type: string
+          example: PICKUP
+        customerRef:
+          type: string
+          nullable: true
+          example: CUST-77419
+    Reservation:
+      required:
+        - reservationId
+        - storeId
+        - sku
+        - quantity
+        - channel
+        - status
+        - createdAt
+      type: object
+      properties:
+        reservationId:
+          type: string
+          example: RSV-9F3A12
+        storeId:
+          type: integer
+          example: 201
+        sku:
+          type: string
+          example: SKU-10045
+        quantity:
+          type: integer
+          example: 1
+        channel:
+          enum:
+            - PICKUP
+            - ONLINE_ORDER
+            - CUSTOMER_SERVICE
+          type: string
+          example: PICKUP
+        status:
+          enum:
+            - CREATED
+            - CONFIRMED
+            - CANCELLED
+            - EXPIRED
+          type: string
+          example: CREATED
+        createdAt:
+          type: string
+          format: date-time
+          example: '2025-12-15T09:00:00.0000000+00:00'
+  securitySchemes:
+    apiKeyHeader:
+      type: apiKey
+      name: Ocp-Apim-Subscription-Key
+      in: header
+    apiKeyQuery:
+      type: apiKey
+      name: subscription-key
+      in: query
+security:
+  - apiKeyHeader: [ ]
+  - apiKeyQuery: [ ]
+tags:
+  - name: Stores
+  - name: Inventory
+  - name: Alerts
+  - name: Reservations
